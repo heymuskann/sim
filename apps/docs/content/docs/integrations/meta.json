@@ -288,6 +288,7 @@
     "stripe",
     "sts",
     "supabase",
+    "supermemory",
     "table",
     "tailscale",
     "tavily",

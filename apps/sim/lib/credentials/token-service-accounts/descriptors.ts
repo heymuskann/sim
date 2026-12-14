@@ -318,6 +318,7 @@ export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-accoun
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
 export const IRU_SERVICE_ACCOUNT_PROVIDER_ID = 'iru-service-account' as const
+export const SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID = 'supermemory-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -463,6 +464,7 @@ export type TokenServiceAccountProviderId =
   | typeof QDRANT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof IRU_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -3041,6 +3043,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Iru (formerly Kandji), open Access > API tokens, create a token, and tick the endpoints this workflow needs, including Device list. Enter the API URL shown on the same page, such as https://yourcompany.api.kandji.io, https://yourcompany.api.eu.kandji.io, or https://yourcompany.api.iru.com.',
     invalidCredentialsHelp:
       'Iru rejected this token. Check that the token is active and that the API URL is the one shown with it under Access > API tokens: a wrong subdomain is refused the same way as a wrong token.',
+  },
+  [SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Supermemory',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'sm_...',
+        secret: true,
+        hintPattern: /^sm_/,
+        hintMessage: 'Supermemory API keys usually start with sm_.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/supermemory',
+    helpText:
+      'Create an API key in the Supermemory Developer Platform at console.supermemory.ai/keys. A key scoped to some namespaces works too, but only for those namespaces, and a read-only key cannot add memories.',
+    invalidCredentialsHelp:
+      'Supermemory rejected this API key. Check that it starts with sm_, was copied in full, and has not expired or been revoked.',
   },
 }
 
