@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "integrations": [
     {
       "type": "onepassword",
@@ -32027,6 +32027,71 @@
       "integrationType": "databases",
       "tags": ["cloud", "data-warehouse", "vector-search"],
       "updatedAt": "2026-11-14"
+    },
+    {
+      "type": "supermemory",
+      "slug": "supermemory",
+      "name": "supermemory",
+      "description": "Give agents memory of each person with supermemory",
+      "longDescription": "Give agents memory that lasts across conversations. By default each person gets their own namespace, built from the run's signed-in subject, so one person's memories never show up for another. Search memories and source passages, read a profile, save and update documents, organize profiles into buckets, and forget or delete data when someone asks.",
+      "bgColor": "#0562EF",
+      "iconName": "SupermemoryIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/supermemory",
+      "operations": [
+        {
+          "name": "Search Memories",
+          "description": "Search memories and source passages with a question or phrase and get the most relevant ones back. In person scope it searches only that person."
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get the profile supermemory keeps for a namespace: lasting facts, recent context, and topic buckets such as preferences, with no search query needed. Can return it as Markdown, ready for a prompt."
+        },
+        {
+          "name": "Get Document",
+          "description": "Get one saved document: its content, summary, metadata, and processing state, including whether its memories have formed yet."
+        },
+        {
+          "name": "List Documents",
+          "description": "List the documents saved in a namespace, newest first, with the processing state of each and how many memories came from it."
+        },
+        {
+          "name": "Find Memories to Forget",
+          "description": "Find the memories that match a description, such as \"my old address\", without changing anything. Returns up to 100; after forgetting them, run it again for more. Pass the IDs you keep to Forget memories."
+        },
+        {
+          "name": "Add Document",
+          "description": "Save text, a conversation, or a URL. supermemory turns it into memories in the background. Reusing a document ID adds to that document, and only what is new gets processed; to replace its content, use Update document."
+        },
+        {
+          "name": "Update Document",
+          "description": "Change a saved document when its source changes. New content replaces the old and is processed again; anything left blank stays as it is."
+        },
+        {
+          "name": "Set Profile Buckets",
+          "description": "Add or update the topic buckets a namespace profile sorts memories into, each with a description that guides which memories belong in it. Buckets left out stay as they are."
+        },
+        {
+          "name": "Forget Memories",
+          "description": "Hides facts from search and recall, keeping their history. The passage they came from can still be found until you delete or update that document. An ID that is missing, already forgotten or in another namespace fails the block."
+        },
+        {
+          "name": "Delete Documents",
+          "description": "Deletes documents and what was learned from them, for good. Only documents that finished processing can be deleted, and the block fails if any ID cannot be."
+        },
+        {
+          "name": "Delete Namespace",
+          "description": "Deletes the namespace, its memories and the documents only it holds; documents shared with another namespace are kept. Needs an org admin or owner key with write access. Afterwards, revoke any scoped key made for it."
+        }
+      ],
+      "operationCount": 11,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "oauthServiceId": "supermemory",
+      "category": "tools",
+      "integrationType": "ai",
+      "tags": ["agentic", "llm", "knowledge-base", "vector-search"],
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "tailscale_v2",

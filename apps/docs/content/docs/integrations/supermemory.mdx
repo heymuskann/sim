@@ -1,0 +1,377 @@
+---
+title: supermemory
+description: Give agents memory of each person with supermemory
+integration:
+  type: "supermemory"
+  color: "#0562EF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[supermemory](https://supermemory.ai) gives AI agents long-term memory. It stores what people say and the documents you add, pulls out the facts worth keeping, and finds them again by meaning.
+
+With the supermemory block, you can:
+
+- **Recall**: search memories and source passages, read a person's profile, and look up saved documents
+- **Remember**: save chat turns, tickets or pages, and update them when the source changes
+- **Forget**: hide a fact, delete a document, or erase what is kept for one person
+
+Connect it with an API key from the [supermemory console](https://console.supermemory.ai/keys).
+
+**Scope** decides whose memory a call uses. The default, **Each person**, gives every person their own namespace, so one person's memories never show up for another. Turn on **Add run metadata** on the Start block and set **Person** to `<start.metadata.subject>`, or to an ID your own system verified. Never use a value the person can type. A run started through the API with a personal API key has the key owner as its subject, so when your backend runs a workflow for many people, pass your own user ID instead. **Whole workspace** shares one namespace across the workspace, and **Exact namespace** uses a name you give, such as `support_team`.
+
+New content takes a little while to become memories. **Add Document** returns right away with a status such as `queued`. Its text is searchable once **Get Document** shows `status` as `done`, and memories and the profile catch up when `dreamingStatus` is `done` too.
+
+For admins:
+
+- Keep two credentials: an everyday one for builders, and one for erasing data that only admins can use. Deleting a namespace needs an org admin or owner key with write access.
+- On Enterprise, [permission groups](/platform/enterprise/access-control) can keep Delete Namespace, Delete Documents and Forget Memories away from everyone else.
+- For one fixed namespace, save a key scoped to it as its own credential and use **Exact namespace**.
+- To erase a person's data, run **Delete Namespace** in their scope, then revoke any scoped key made for that namespace. It deletes their memories and the documents only they hold. Documents shared with another namespace stay, and so does anything saved with **Whole workspace** scope or in the Agent block's own [memory](/workflows/blocks/agent#memory).
+
+In Sim, the supermemory block lets your agents remember the people they talk to across conversations.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Give agents memory that lasts across conversations. By default each person gets their own namespace, built from the run's signed-in subject, so one person's memories never show up for another. Search memories and source passages, read a profile, save and update documents, organize profiles into buckets, and forget or delete data when someone asks.
+
+## Actions
+
+### supermemory Search Memories
+
+Search memories and source passages with a question or phrase and get the most relevant ones back. In person scope it searches only that person.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `query` | string | Yes | Question, topic, or phrase to find context for, such as "What does this customer prefer for delivery?" |
+| `searchMode` | string | No | What to search: hybrid \(default\) returns memories and source passages, memories returns learned facts only, chunks returns source passages only |
+| `limit` | number | No | Maximum number of results, from 1 to 100 \(defaults to 10\) |
+| `threshold` | number | No | Minimum relevance score from 0 to 1 \(defaults to 0.3\). Raise it for fewer, closer matches; lower it for more results. |
+| `filter` | json | No | Metadata filter, such as \{"field": "source", "operator": "eq", "value": "slack"\}, or \{"operator": "and", "operands": \[...\]\} to combine conditions |
+| `timeout` | number | No | Longest wait in milliseconds. Inside a live chat, set a short one and wire the error path so the agent answers without memory when search is slow. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `results` | array | Matching memories and source passages, most relevant first |
+|   ↳ `id` | string | Stable ID of the matching memory or passage |
+|   ↳ `memory` | string | Learned fact or context, for memory results |
+|   ↳ `chunk` | string | Source passage, for passage results from hybrid or passage search |
+|   ↳ `similarity` | number | Relevance score used for ranking, from 0 to 1 |
+|   ↳ `metadata` | json | Metadata attached to the result |
+|   ↳ `isLatest` | boolean | For memory results, whether the memory is its latest version \(false for forgotten memories\) |
+|   ↳ `isInference` | boolean | Whether the memory was inferred rather than stated directly \(false for passages\) |
+|   ↳ `system` | object | Lifecycle timestamps of the result |
+|     ↳ `createdAt` | string | ISO 8601 time the result was first created |
+|     ↳ `updatedAt` | string | ISO 8601 time of the latest update |
+| `searchTime` | number | Server-side search time in milliseconds |
+
+</ReferenceDetails>
+
+### supermemory Get Profile
+
+Get the profile supermemory keeps for a namespace: lasting facts, recent context, and topic buckets such as preferences, with no search query needed. Can return it as Markdown, ready for a prompt.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `format` | string | No | json \(default\) returns static, dynamic and buckets as lists; markdown returns the whole profile as one Markdown text |
+| `buckets` | string | No | Bucket names to include, separated by commas, such as preferences, travel. Leave blank for every bucket. |
+| `filter` | json | No | Metadata filter for the memories the profile uses, such as \{"field": "source", "operator": "eq", "value": "slack"\}, or \{"operator": "and", "operands": \[...\]\} to combine conditions |
+| `timeout` | number | No | Longest wait in milliseconds. Inside a live chat, set a short one and wire the error path so the agent answers without memory when the profile is slow. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `static` | array | Lasting facts about the subject, such as identity or long-term preferences |
+|   ↳ `id` | string | Memory ID, or an ID starting with aggregated_ for a summary built from several memories |
+|   ↳ `memory` | string | Memory text |
+| `dynamic` | array | Recent or changing context, such as current goals and projects. Individual memories start with a \[YYYY-MM-DD\] date |
+|   ↳ `id` | string | Memory ID, or an ID starting with aggregated_ for a summary built from several memories |
+|   ↳ `memory` | string | Memory text |
+| `buckets` | json | Topic sections keyed by bucket name, such as the built-in preferences bucket, each a list of \{id, memory\} entries |
+| `markdown` | string | The whole profile as Markdown, when the format is markdown |
+
+</ReferenceDetails>
+
+### supermemory Get Document
+
+Get one saved document: its content, summary, metadata, and processing state, including whether its memories have formed yet.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `documentId` | string | Yes | ID of the document, as you gave it when adding or as Add document returned it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `id` | string | Document ID |
+| `title` | string | Extracted or given title |
+| `type` | string | Detected source or content type |
+| `summary` | string | Generated summary, when there is one |
+| `metadata` | json | Metadata stored on the document |
+| `status` | string | Processing state: queued, extracting, chunking, embedding, indexing, done, failed, or unknown |
+| `dreamingStatus` | string | dreaming while memories are still forming from the document, then done |
+| `createdAt` | string | ISO 8601 time the document was added |
+| `updatedAt` | string | ISO 8601 time of the latest update |
+| `content` | string | Extracted text, or a temporary download link for an image |
+
+</ReferenceDetails>
+
+### supermemory List Documents
+
+List the documents saved in a namespace, newest first, with the processing state of each and how many memories came from it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `filter` | json | No | Metadata filter, such as \{"field": "source", "operator": "eq", "value": "slack"\}, or \{"operator": "and", "operands": \[...\]\} to combine conditions |
+| `page` | number | No | Page to return, starting at 1 \(defaults to 1\) |
+| `limit` | number | No | Documents per page, from 1 to 100 \(defaults to 10\) |
+| `sort` | string | No | Sort by createdAt \(default\) or updatedAt |
+| `order` | string | No | desc \(default\) for newest first, or asc for oldest first |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `documents` | array | Documents on this page |
+|   ↳ `id` | string | Document ID |
+|   ↳ `title` | string | Extracted or given title |
+|   ↳ `type` | string | Detected source or content type |
+|   ↳ `summary` | string | Generated summary, when there is one |
+|   ↳ `metadata` | json | Metadata stored on the document |
+|   ↳ `status` | string | Processing state: queued, extracting, chunking, embedding, indexing, done, failed, or unknown |
+|   ↳ `dreamingStatus` | string | dreaming while memories are still forming from the document, then done |
+|   ↳ `createdAt` | string | ISO 8601 time the document was added |
+|   ↳ `updatedAt` | string | ISO 8601 time of the latest update |
+|   ↳ `url` | string | Source URL or uploaded file link, when there is one |
+|   ↳ `memoryCount` | number | Number of live memories that came from this document |
+| `pagination` | object | Where this page sits in the full list |
+|   ↳ `currentPage` | number | This page number, starting at 1 |
+|   ↳ `totalPages` | number | Pages available at this limit |
+|   ↳ `totalItems` | number | Documents that match in total |
+|   ↳ `hasMore` | boolean | Whether more documents come after this page |
+
+</ReferenceDetails>
+
+### supermemory Find Memories to Forget
+
+Find the memories that match a description, such as "my old address", without changing anything. Returns up to 100; after forgetting them, run it again for more. Pass the IDs you keep to Forget memories.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `query` | string | Yes | What to forget, in plain words, such as "my old address" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `count` | number | Number of memories that match |
+| `matches` | array | Memories that match, for review before forgetting them |
+|   ↳ `id` | string | Memory ID, or an ID starting with aggregated_ for a summary built from several memories |
+|   ↳ `memory` | string | Memory text |
+
+</ReferenceDetails>
+
+### supermemory Add Document
+
+Save text, a conversation, or a URL. supermemory turns it into memories in the background. Reusing a document ID adds to that document, and only what is new gets processed; to replace its content, use Update document.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `content` | string | Yes | Content to remember: plain text, a conversation transcript, or a URL to a page supermemory can read |
+| `documentId` | string | No | Your own ID for this content, such as a conversation ID. Reusing it adds to that document instead of making another. Leave blank to get one that stays the same if the run retries. |
+| `metadata` | json | No | Key-value pairs stored on the document and its memories, such as \{"source": "slack", "channel": "support"\}. Values can be strings, numbers, booleans, or lists of strings. |
+| `date` | string | No | When the content is from, in ISO 8601 format such as 2026-01-15. Set it when importing older history. |
+| `taskType` | string | No | Pipeline: memory \(default\) learns facts and updates the profile; superrag only makes the content searchable as passages, with no memories |
+| `dreaming` | string | No | Processing mode: dynamic \(default\) groups related documents before forming memories; instant processes this document on its own right away. Use instant only when a later step in the same run reads the new memories or the profile. |
+| `supportingContext` | string | No | Guidance for how memories are extracted in this namespace, such as who is talking and what to focus on \(up to 1,500 characters\). It stays saved on the namespace. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `id` | string | Document ID: the one this step sent, which Get, Update and Delete documents accept, or the one supermemory assigned when none was sent. In person and workspace scope a sent ID starts with the namespace and a period. |
+| `status` | string | Processing state after the request: queued when new work was queued, otherwise the current state \(extracting, chunking, embedding, indexing, done, failed, or unknown\) |
+
+</ReferenceDetails>
+
+### supermemory Update Document
+
+Change a saved document when its source changes. New content replaces the old and is processed again; anything left blank stays as it is.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `documentId` | string | Yes | ID of the document to change, as you gave it when adding or as Add document returned it |
+| `content` | string | No | New content that replaces the old: plain text, a transcript, or a URL |
+| `metadata` | json | No | Metadata keys to add or change, such as \{"source": "slack", "channel": "support"\}. Keys you leave out keep their values. |
+| `dreaming` | string | No | Processing mode: dynamic \(default\) groups related documents before forming memories; instant processes this document on its own right away |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `id` | string | ID of the changed document |
+| `status` | string | Processing state after the request: queued when new work was queued, otherwise the current state \(extracting, chunking, embedding, indexing, done, failed, or unknown\) |
+
+</ReferenceDetails>
+
+### supermemory Set Profile Buckets
+
+Add or update the topic buckets a namespace profile sorts memories into, each with a description that guides which memories belong in it. Buckets left out stay as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `bucketDefinitions` | json | Yes | Bucket names mapped to what belongs in each, such as \{"travel": "Trips, destinations and travel preferences"\}. Names use lowercase letters, numbers, hyphens and underscores, start with a letter or number, and run up to 64 characters; static and dynamic are taken. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `definitions` | json | Every bucket this namespace profile now uses, keyed by name with its description, including organization-wide buckets |
+
+</ReferenceDetails>
+
+### supermemory Forget Memories
+
+Hides facts from search and recall, keeping their history. The passage they came from can still be found until you delete or update that document. An ID that is missing, already forgotten or in another namespace fails the block.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `memoryIds` | string | Yes | IDs of the memories to forget, separated by commas \(up to 500\), from Find memories to forget, memory results from search \(not passages\), or the profile \(not IDs starting with aggregated_\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `count` | number | Number of memories forgotten |
+
+</ReferenceDetails>
+
+### supermemory Delete Documents
+
+Deletes documents and what was learned from them, for good. Only documents that finished processing can be deleted, and the block fails if any ID cannot be.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+| `documentIds` | string | Yes | IDs of the documents to delete, separated by commas \(up to 100\), as you gave them when adding or as Add document returned them |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `count` | number | Number of documents deleted |
+
+</ReferenceDetails>
+
+### supermemory Delete Namespace
+
+Deletes the namespace, its memories and the documents only it holds; documents shared with another namespace are kept. Needs an org admin or owner key with write access. Afterwards, revoke any scoped key made for it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scope` | string | No | Whose memory to use: person \(the default\) gives each person their own namespace, workspace shares one namespace across this Sim workspace, and exact uses the namespace given in ns |
+| `person` | string | No | Who the memory belongs to, in person scope: &lt;start.metadata.subject&gt;, or an ID your own system verified. Never a value the person can type. |
+| `ns` | string | No | The namespace to use in exact scope, such as support_team: letters, numbers, hyphens, underscores and colons, up to 100 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `namespace` | string | The namespace this call used |
+| `status` | string | deleted when the namespace is gone |
+| `deletedDocumentsCount` | number | Number of documents deleted |
+| `deletedMemoriesCount` | number | Number of memories deleted |
+
+</ReferenceDetails>
+
+

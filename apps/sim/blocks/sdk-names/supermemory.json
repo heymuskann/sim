@@ -1,0 +1,21 @@
+{
+  "namespace": "supermemory",
+  "methods": {
+    "supermemory_add_document": "addDocument",
+    "supermemory_delete_documents": "deleteDocuments",
+    "supermemory_delete_namespace": "deleteNamespace",
+    "supermemory_find_memories_to_forget": "findMemoriesToForget",
+    "supermemory_forget_memories": "forgetMemories",
+    "supermemory_get_document": "getDocument",
+    "supermemory_get_profile": "getProfile",
+    "supermemory_list_documents": "listDocuments",
+    "supermemory_search": "searchMemories",
+    "supermemory_set_profile_buckets": "setProfileBuckets",
+    "supermemory_update_document": "updateDocument"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

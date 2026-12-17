@@ -177,6 +177,7 @@ import {
   SquareIcon,
   StripeIcon,
   SupabaseIcon,
+  SupermemoryIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -4135,6 +4136,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'supabase',
+  },
+  supermemory: {
+    name: 'supermemory',
+    icon: SupermemoryIcon,
+    services: {
+      supermemory: {
+        name: 'supermemory',
+        description: 'Search, save, and forget memories and profiles in supermemory.',
+        providerId: 'supermemory',
+        serviceAccountProviderId: 'supermemory-service-account',
+        icon: SupermemoryIcon,
+        baseProviderIcon: SupermemoryIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'supermemory',
   },
   thrive: {
     name: 'Thrive',
