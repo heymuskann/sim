@@ -3046,7 +3046,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   },
   [SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID,
-    serviceLabel: 'Supermemory',
+    serviceLabel: 'supermemory',
     tokenNoun: 'API key',
     connectNoun: 'API key',
     fields: [
@@ -3056,14 +3056,14 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
         placeholder: 'sm_...',
         secret: true,
         hintPattern: /^sm_/,
-        hintMessage: 'Supermemory API keys usually start with sm_.',
+        hintMessage: 'supermemory API keys usually start with sm_.',
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/supermemory',
     helpText:
-      'Create an API key in the Supermemory Developer Platform at console.supermemory.ai/keys. A key scoped to some namespaces works too, but only for those namespaces, and a read-only key cannot add memories.',
+      'Create an API key in the supermemory console at console.supermemory.ai/keys. A key scoped to some namespaces works too, but only for those namespaces, and a read-only key cannot add memories.',
     invalidCredentialsHelp:
-      'Supermemory rejected this API key. Check that it starts with sm_, was copied in full, and has not expired or been revoked.',
+      'supermemory rejected this API key. Check that it starts with sm_, was copied in full, and has not expired or been revoked.',
   },
 }
 

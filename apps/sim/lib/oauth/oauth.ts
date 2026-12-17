@@ -4138,12 +4138,12 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     defaultService: 'supabase',
   },
   supermemory: {
-    name: 'Supermemory',
+    name: 'supermemory',
     icon: SupermemoryIcon,
     services: {
       supermemory: {
-        name: 'Supermemory',
-        description: 'Add, search, and read memories and user profiles in Supermemory.',
+        name: 'supermemory',
+        description: 'Search, save, and forget memories and profiles in supermemory.',
         providerId: 'supermemory',
         serviceAccountProviderId: 'supermemory-service-account',
         icon: SupermemoryIcon,

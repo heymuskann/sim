@@ -354,11 +354,17 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
   {
     id: 'supermemory-errors',
     description:
-      'Supermemory API errors: `error` with its optional `details`, or each schema validation issue as `path: message`. The echoed `data` (the rejected input) is never read.',
-    examples: ['Supermemory'],
+      'supermemory API errors: a rate limit with the wait from `retryAfterSeconds`, `error` with its optional `details`, or each schema validation issue as `path: message`. The echoed `data` (the rejected input) is never read.',
+    examples: ['supermemory'],
     explicitOnly: true,
     extract: (errorInfo) => {
       const data = errorInfo?.data
+      if (errorInfo?.status === 429) {
+        const wait = isRecordLike(data) ? data.retryAfterSeconds : undefined
+        const seconds = typeof wait === 'number' && wait > 0 ? Math.ceil(wait) : 0
+        const retry = seconds ? ` Try again in ${seconds} second${seconds === 1 ? '' : 's'}.` : ''
+        return `Rate limit reached for this supermemory API key.${retry}`
+      }
       if (!isRecordLike(data)) return undefined
       if (typeof data.error === 'string') {
         const message = data.error.trim()

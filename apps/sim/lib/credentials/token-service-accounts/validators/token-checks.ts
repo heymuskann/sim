@@ -1913,7 +1913,7 @@ export const validateSupabaseServiceAccount = tokenCheckValidator({
  * @see https://supermemory.ai/docs/authentication
  */
 export const validateSupermemoryServiceAccount = tokenCheckValidator({
-  serviceLabel: 'Supermemory',
+  serviceLabel: 'supermemory',
   request: ({ apiToken }) => ({
     url: `${SUPERMEMORY_API_BASE}/namespaces?limit=1`,
     headers: supermemoryAuthHeaders(apiToken),

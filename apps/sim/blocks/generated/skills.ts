@@ -8104,25 +8104,53 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
   ],
   supermemory: [
     {
-      name: 'remember-with-supermemory',
+      name: 'remember-conversations-with-supermemory',
       description:
-        'Add conversations, notes, and URLs to Supermemory so later runs can recall them.',
+        'Save conversations, notes, and URLs to supermemory so the next conversation starts with them.',
       content:
-        '# Remember with Supermemory\n\nStore what a workflow learns so the next run starts with it.\n\n## Steps\n1. Pick one namespace per user or project, such as user_123, and use it for every add and search about them.\n2. Use Add Memory with plain text, a conversation transcript, or a URL in Content.\n3. Set a Document ID from your own system, such as a conversation or ticket ID, and reuse it so new messages join the same document.\n4. Add Metadata such as the source or channel when you will want to tell documents apart later.\n5. Supermemory processes content in the background; choose the Instant processing mode only when a later step searches or reads the profile right away, since it bills one extra operation.\n\n## Output\nThe document ID and its processing status, such as queued.\n\nReference: https://supermemory.ai/docs/ingestion/add-memories',
+        "# Remember Conversations with supermemory\n\nSave what people say so the next conversation starts with it.\n\n## Steps\n1. Keep Scope on Each person and set Person to <start.metadata.subject> with Add run metadata on, or to an ID your own system verified.\n2. Use Add Document with the conversation turn, notes, or a URL in Content.\n3. Set Document ID to the conversation or ticket ID and reuse it, so new messages add to the same document instead of making copies.\n4. Add Metadata such as the source or channel when you'll want to filter by it later.\n5. Keep the Dynamic processing mode. Choose Instant only when a later step in the same run reads the new memories or the profile.\n\n## Output\nThe namespace, the document ID, and its processing status, such as queued.\n\nReference: https://supermemory.ai/docs/ingestion/add-memories",
     },
     {
-      name: 'recall-with-supermemory-search',
+      name: 'recall-context-with-supermemory-search',
       description:
-        'Search a Supermemory namespace for the memories and source passages that answer a question.',
+        "Search a person's supermemory for the memories and source passages that answer a question.",
       content:
-        '# Recall with Supermemory Search\n\nGive an agent the context it needs before it answers or acts.\n\n## Steps\n1. Use Search Memories on the namespace of the user or project in question.\n2. Write the query as a plain question or topic, such as "What does this customer prefer for delivery?"\n3. Keep the hybrid mode to get learned memories and source passages together; choose memories only for facts, or passages only for the original text.\n4. Raise Minimum Relevance for fewer, closer matches, or lower it when too few results come back; set Max Results to keep the context short.\n5. Pass each result\'s memory or chunk text to the agent, and treat an empty result list as nothing known.\n\n## Output\nResults ranked by relevance, each with its memory or passage text, similarity score, and metadata.\n\nReference: https://supermemory.ai/docs/recall/search',
+        '# Recall Context with supermemory Search\n\nGive an agent what it needs to know before it answers.\n\n## Steps\n1. Use Search Memories with the same scope and person you save to.\n2. Write the query as a plain question or topic, such as "What does this customer prefer for delivery?"\n3. Keep Memories and passages to get learned facts and source text together; choose Memories only or Passages only to narrow it.\n4. Raise Minimum Relevance for fewer, closer matches, or lower it when too little comes back; set Max Results to keep the context short.\n5. Inside a live chat, set a short Timeout and wire the error path, so the agent still answers when search is slow.\n6. Pass each result\'s memory or chunk text to the agent, and treat inferred results as guesses.\n\n## Output\nResults ranked by relevance, each with its memory or passage text, similarity score, and metadata.\n\nReference: https://supermemory.ai/docs/recall/search',
     },
     {
-      name: 'personalize-with-supermemory-profile',
+      name: 'personalize-replies-with-a-supermemory-profile',
       description:
-        "Read the profile Supermemory keeps for a user and use it to personalize an agent's reply.",
+        "Read the profile supermemory keeps for a person and use it to personalize an agent's reply.",
       content:
-        "# Personalize with a Supermemory Profile\n\nStart every reply with what is already known about the person.\n\n## Steps\n1. Use Get Profile with the user's namespace; it needs no query.\n2. Put the static facts (lasting preferences and details) and the dynamic context (current goals and recent activity) into the agent's instructions.\n3. Read the buckets section for topic groups: the built-in preferences bucket, plus any buckets set up for your organization or for this namespace.\n4. Pair the profile with Search Memories when the reply also needs details about one topic.\n5. Add the new conversation back with Add Memory so the profile stays current.\n\n## Output\nThe static facts, dynamic context, and topic buckets for the namespace.\n\nReference: https://supermemory.ai/docs/recall/user-profiles",
+        "# Personalize Replies with a supermemory Profile\n\nStart every reply with what's already known about the person.\n\n## Steps\n1. Use Get Profile in the person's scope; it needs no query.\n2. Choose the Markdown format to put the whole profile in the agent's instructions, or JSON to use the static facts, dynamic context, and buckets separately.\n3. Name buckets in Buckets to return only some topics, such as preferences.\n4. Pair the profile with Search Memories when the reply also needs details on one topic.\n5. Save the new conversation with Add Document so the profile stays current.\n\n## Output\nThe profile as Markdown, or its static facts, dynamic context, and topic buckets.\n\nReference: https://supermemory.ai/docs/recall/user-profiles",
+    },
+    {
+      name: 'forget-on-request-with-supermemory',
+      description:
+        'Forget the memories a person asks you to forget, after previewing which ones match.',
+      content:
+        '# Forget on Request with supermemory\n\nRemove what a person asks you to forget, and nothing else.\n\n## Steps\n1. Use Find Memories to Forget with their request, such as "my old address", in their scope. It changes nothing and returns at most 100 matches; after forgetting them, run it again for more.\n2. Review the matches, or have an agent keep only the ones that are about the request.\n3. Pass the matches you keep to Forget Memories.\n4. If the facts came from a document that should go too, delete or update that document, since its passage can still be found in search.\n\n## Output\nThe matches to review, then the number of memories forgotten.\n\nReference: https://supermemory.ai/docs/v5/api-reference/content-management/forget-memories-semantically',
+    },
+    {
+      name: 'keep-saved-documents-current-with-supermemory',
+      description:
+        'Replace a saved document in supermemory when its source changes, so search finds the current version.',
+      content:
+        "# Keep Saved Documents Current with supermemory\n\nReplace a saved copy when its source changes.\n\n## Steps\n1. Save each source with Add Document under a stable ID, such as notion_ followed by the page ID.\n2. When the source changes, use Update Document with the same ID and the new content; fields left blank stay as they are.\n3. Use List Documents to see what's saved, and Get Document to check one document's processing state.\n4. Use Delete Documents for sources that are gone. Only documents that finished processing can be deleted.\n\n## Output\nThe document ID and its processing status after each change.\n\nReference: https://supermemory.ai/docs/ingestion/document-operations",
+    },
+    {
+      name: 'import-history-into-supermemory',
+      description:
+        'Backfill past conversations or records into supermemory with their original dates.',
+      content:
+        '# Import History into supermemory\n\nBackfill past conversations or records so memory starts complete.\n\n## Steps\n1. Sort the records oldest to newest.\n2. Loop over them and save each with Add Document, with its own Document ID and its original date in Original Date.\n3. Choose the Reference pipeline for material that only needs to be searchable, with no memories or profile updates.\n\n## Output\nOne document ID and processing status per record.\n\nReference: https://supermemory.ai/docs/ingestion/batch-ingest-historical-data',
+    },
+    {
+      name: 'organize-profiles-with-supermemory-buckets',
+      description:
+        'Add topic buckets that sort the memories in a supermemory profile, each with a description.',
+      content:
+        '# Organize Profiles with supermemory Buckets\n\nGive a profile topic sections that fit your product.\n\n## Steps\n1. Use Set Profile Buckets with names mapped to descriptions, such as {"travel": "Trips, destinations and travel preferences"}. Names use lowercase letters, numbers, hyphens and underscores, up to 64 characters, and static and dynamic are taken.\n2. Buckets you leave out stay as they are, and organization-wide buckets can\'t be changed here.\n3. Read them with Get Profile, and name buckets in Buckets to return only those topics.\n\n## Output\nEvery bucket the profile now uses, each with its description.\n\nReference: https://supermemory.ai/docs/user-profiles/buckets',
     },
   ],
   tailscale: [

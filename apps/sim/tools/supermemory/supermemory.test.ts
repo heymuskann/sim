@@ -1,184 +1,304 @@
 /**
- * The namespace is the only user value that becomes part of a Supermemory URL, so it is the
- * boundary that keeps a tool on its own route. The request bodies must match the documented
- * schemas (a blank `id`, a metadata string, or a `null` number is rejected with a 400), and the
- * responses must map memory and chunk results, which each leave out the other's text.
+ * The namespace is supermemory's isolation boundary, so the one function that builds it is the
+ * security boundary these tools share: a missing person must never fall back to a shared
+ * namespace, and no input may move a call onto another route. The request bodies follow the
+ * documented schemas (an empty `buckets` list or an unparsed JSON string changes what comes
+ * back), and a delete or forget can fail item by item inside an HTTP 200.
  */
 import { jsonResponse } from '@sim/testing'
 import { describe, expect, it } from 'vitest'
 import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
-import { supermemoryAddTool } from '@/tools/supermemory/add'
-import { supermemoryProfileTool } from '@/tools/supermemory/profile'
+import { supermemoryAddDocumentTool } from '@/tools/supermemory/add_document'
+import { supermemoryDeleteDocumentsTool } from '@/tools/supermemory/delete_documents'
+import { supermemoryDeleteNamespaceTool } from '@/tools/supermemory/delete_namespace'
+import { supermemoryFindMemoriesToForgetTool } from '@/tools/supermemory/find_memories_to_forget'
+import { supermemoryForgetMemoriesTool } from '@/tools/supermemory/forget_memories'
+import { supermemoryGetDocumentTool } from '@/tools/supermemory/get_document'
+import { supermemoryGetProfileTool } from '@/tools/supermemory/get_profile'
 import { supermemorySearchTool } from '@/tools/supermemory/search'
+import { supermemorySetProfileBucketsTool } from '@/tools/supermemory/set_profile_buckets'
 import type { ToolConfig } from '@/tools/types'
 
-const TOOLS: Array<[string, ToolConfig, string]> = [
-  ['supermemory_add', supermemoryAddTool as ToolConfig, 'document'],
-  ['supermemory_search', supermemorySearchTool as ToolConfig, 'search'],
-  ['supermemory_profile', supermemoryProfileTool as ToolConfig, 'profile'],
-]
+const WORKSPACE = '6f1c2b4e-8d3a-4c5b-9e7f-0a1b2c3d4e5f'
+const RUN = { workspaceId: WORKSPACE, executionId: 'exec_1', blockId: 'block_1', invocationId: '3' }
+const BASE = 'https://api.supermemory.ai/ns'
 
-function requestUrl(tool: ToolConfig, params: Record<string, unknown>): string {
-  const url = tool.request.url
-  return typeof url === 'function' ? url(params) : url
+const addDocument = supermemoryAddDocumentTool as ToolConfig
+const deleteDocuments = supermemoryDeleteDocumentsTool as ToolConfig
+const deleteNamespace = supermemoryDeleteNamespaceTool as ToolConfig
+const findMemoriesToForget = supermemoryFindMemoriesToForgetTool as ToolConfig
+const forgetMemories = supermemoryForgetMemoriesTool as ToolConfig
+const getDocument = supermemoryGetDocumentTool as ToolConfig
+const getProfile = supermemoryGetProfileTool as ToolConfig
+const search = supermemorySearchTool as ToolConfig
+const setProfileBuckets = supermemorySetProfileBucketsTool as ToolConfig
+
+function withRun(params: Record<string, unknown>) {
+  return { accessToken: 'sm_test', person: 'user_42', _context: RUN, ...params }
 }
 
-function requestBody(tool: ToolConfig, params: Record<string, unknown>) {
-  const body = tool.request.body
-  if (typeof body !== 'function') throw new Error(`${tool.id} has no request body`)
-  return body({ accessToken: 'sm_test', namespace: 'user_123', ...params })
+function url(tool: ToolConfig, params: Record<string, unknown>): string {
+  const { url } = tool.request
+  return typeof url === 'function' ? url(withRun(params)) : url
 }
 
-async function transform(tool: ToolConfig, data: unknown) {
+function body(tool: ToolConfig, params: Record<string, unknown>) {
+  if (typeof tool.request.body !== 'function') throw new Error(`${tool.id} has no request body`)
+  return tool.request.body(withRun(params)) as Record<string, unknown>
+}
+
+async function transform(tool: ToolConfig, response: Response, params: Record<string, unknown>) {
   if (!tool.transformResponse) throw new Error(`${tool.id} has no transformResponse`)
-  return tool.transformResponse(jsonResponse(data), {} as never)
+  return tool.transformResponse(response, withRun(params))
 }
 
-describe('Supermemory namespace routes', () => {
-  it.each(TOOLS)('%s keeps a hierarchical namespace on its own route', (_id, tool, route) => {
-    expect(requestUrl(tool, { namespace: ' org:acme:user:john ' })).toBe(
-      `https://api.supermemory.ai/ns/org:acme:user:john/${route}`
-    )
-  })
-
-  it.each(
-    TOOLS.flatMap(([id, tool]) =>
-      ['../namespaces', 'user_123/../../namespaces', 'user 123', '%2e%2e', '', 'a'.repeat(101)].map(
-        (namespace) => [id, namespace, tool] as const
+describe('supermemory namespaces', () => {
+  it.each([
+    ['an empty', ''],
+    ['a blank', '   '],
+    ['a null', null],
+    ['an undefined', undefined],
+    ['a stringified object', '[object Object]'],
+    ['a reference this run could not fill', '<start.metadata.subject>'],
+    ['an incomplete subject', { kind: 'sim_user' }],
+  ])(
+    'Each person scope with %s person fails before any request instead of sharing a namespace',
+    (_name, person) => {
+      expect(() => url(addDocument, { scope: 'person', person, content: 'note' })).toThrow(
+        'Each person scope needs a person'
       )
+    }
+  )
+
+  it('the same person gets a different namespace in each workspace', () => {
+    const first = url(search, { person: 'user_42' })
+    const second = url(search, { person: 'user_42', _context: { ...RUN, workspaceId: 'ws_other' } })
+    expect(first).toMatch(new RegExp(`^${BASE}/sim_${WORKSPACE}_person_[0-9a-f]{32}/search$`))
+    expect(second).toMatch(/\/ns\/sim_ws_other_person_[0-9a-f]{32}\/search$/)
+    expect(first.split('_person_')[1]).not.toBe(second.split('_person_')[1])
+  })
+
+  it('an email subject puts no email in the name, and its object and JSON forms give one name', () => {
+    const subject = { kind: 'authenticated_email', email: 'Ada@Example.com' }
+    const fromObject = url(search, { person: subject })
+    expect(fromObject).not.toMatch(/ada|example/i)
+    expect(url(search, { person: JSON.stringify(subject) })).toBe(fromObject)
+    expect(url(search, { person: { ...subject, email: 'ada@example.com' } })).toBe(fromObject)
+  })
+
+  it('a leftover ns or person never overrides the chosen scope', () => {
+    expect(url(search, { scope: 'workspace', ns: 'team_a', person: 'user_42' })).toBe(
+      `${BASE}/sim_${WORKSPACE}_workspace/search`
     )
-  )('%s rejects the namespace %j before it reaches a path', (_id, namespace, tool) => {
-    expect(() => requestUrl(tool, { namespace })).toThrow('Namespace must be')
-  })
-})
-
-describe('Supermemory add body', () => {
-  it('sends only content when the optional fields are blank', () => {
-    expect(
-      requestBody(supermemoryAddTool as ToolConfig, {
-        content: 'Prefers email over calls',
-        documentId: '  ',
-        metadata: '  ',
-        dreaming: '',
-      })
-    ).toEqual({ content: 'Prefers email over calls' })
-  })
-
-  it('maps the document ID to id and parses metadata from the JSON field', () => {
-    expect(
-      requestBody(supermemoryAddTool as ToolConfig, {
-        content: 'Prefers email over calls',
-        documentId: ' conv_42 ',
-        metadata: '{"source": "slack", "tags": ["vip"]}',
-        dreaming: 'instant',
-      })
-    ).toEqual({
-      content: 'Prefers email over calls',
-      id: 'conv_42',
-      metadata: { source: 'slack', tags: ['vip'] },
-      dreaming: 'instant',
-    })
+    expect(url(search, { scope: 'exact', ns: 'team_a', person: 'user_42' })).toBe(
+      `${BASE}/team_a/search`
+    )
+    expect(url(search, { scope: 'person', ns: 'team_a' })).toBe(url(search, {}))
   })
 
   it.each([
-    ['an array', '["slack"]'],
-    ['invalid JSON', '{source: slack}'],
-  ])('rejects metadata that is %s', (_name, metadata) => {
-    expect(() =>
-      requestBody(supermemoryAddTool as ToolConfig, { content: 'note', metadata })
-    ).toThrow('Metadata must be a JSON object')
+    '../namespaces',
+    'team/../../namespaces',
+    'team%2Fother',
+    'team a',
+    '',
+    'a'.repeat(101),
+  ])('Exact namespace %j fails before it can reach another route', (ns) => {
+    expect(() => url(search, { scope: 'exact', ns })).toThrow('Namespace must be')
+  })
+
+  it('Exact namespace keeps a hierarchical name with colons on its own route', () => {
+    expect(url(getProfile, { scope: 'exact', ns: ' org:acme:user_1 ' })).toBe(
+      `${BASE}/org:acme:user_1/profile`
+    )
   })
 })
 
-describe('Supermemory search body', () => {
-  it('sends a threshold of 0 instead of dropping it as unset', () => {
-    expect(
-      requestBody(supermemorySearchTool as ToolConfig, { query: 'delivery', threshold: 0 })
-    ).toEqual({ query: 'delivery', threshold: 0 })
+describe('supermemory document ids', () => {
+  it('in person and workspace scope one local id names a different document per namespace', () => {
+    const shared = body(addDocument, { scope: 'workspace', documentId: 'conv_1', content: 'note' })
+    const personal = body(addDocument, { documentId: 'conv_1', content: 'note' })
+    expect(shared.id).toBe(`sim_${WORKSPACE}_workspace.conv_1`)
+    expect(personal.id).toMatch(/^sim_.+_person_[0-9a-f]{32}\.conv_1$/)
+    expect(url(getDocument, { scope: 'workspace', documentId: shared.id })).toBe(
+      `${BASE}/sim_${WORKSPACE}_workspace/document/sim_${WORKSPACE}_workspace.conv_1`
+    )
   })
 
-  it('omits options an agent sends as null', () => {
+  it('Exact namespace sends the id as typed, so documents written outside Sim stay reachable', () => {
     expect(
-      requestBody(supermemorySearchTool as ToolConfig, {
-        query: 'delivery',
-        searchMode: null,
-        limit: null,
-        threshold: null,
+      body(addDocument, { scope: 'exact', ns: 'team_a', documentId: 'doc_9', content: 'x' }).id
+    ).toBe('doc_9')
+    expect(
+      body(deleteDocuments, { scope: 'exact', ns: 'team_a', documentIds: 'doc_9, doc_10' })
+    ).toEqual({ ids: ['doc_9', 'doc_10'] })
+  })
+
+  it('an id over 255 characters with the namespace in front fails before the request', () => {
+    expect(() => body(addDocument, { documentId: 'a'.repeat(200), content: 'note' })).toThrow('255')
+  })
+
+  it('Add document returns the id it sent, so Get document reads it whatever id comes back', async () => {
+    const sent = body(addDocument, { documentId: 'conv_1', content: 'note' }).id
+    const result = await transform(
+      addDocument,
+      jsonResponse({ id: 'doc_assigned', status: 'queued' }),
+      { documentId: 'conv_1', content: 'note' }
+    )
+    expect(result.output.id).toBe(sent)
+    expect(url(getDocument, { documentId: result.output.id })).toMatch(
+      new RegExp(`/document/${sent}$`)
+    )
+  })
+
+  it('a blank Document ID derives the same id on a retry and a new one per loop iteration', () => {
+    const first = body(addDocument, { documentId: '', content: 'note' }).id
+    const retry = body(addDocument, { documentId: '  ', content: 'note' }).id
+    const nextIteration = body(addDocument, {
+      content: 'note',
+      _context: { ...RUN, invocationId: '4' },
+    }).id
+    expect(first).toEqual(expect.any(String))
+    expect(retry).toBe(first)
+    expect(nextIteration).not.toBe(first)
+  })
+})
+
+describe('supermemory request bodies', () => {
+  it('search always sends mode, limit and threshold, and keeps an explicit 0', () => {
+    expect(body(search, { query: 'delivery' })).toEqual({
+      query: 'delivery',
+      searchMode: 'hybrid',
+      limit: 10,
+      threshold: 0.3,
+    })
+    expect(body(search, { query: 'delivery', threshold: 0, limit: null })).toMatchObject({
+      threshold: 0,
+      limit: 10,
+    })
+  })
+
+  it('a blank Buckets field leaves buckets out, since an empty list returns no bucket section', () => {
+    expect(body(getProfile, { buckets: ' ' })).toEqual({})
+    expect(body(getProfile, { buckets: 'work, travel,' })).toEqual({ buckets: ['work', 'travel'] })
+  })
+
+  it('the Markdown format asks for markdown and returns its text, not empty sections', async () => {
+    expect(getProfile.request.headers(withRun({ format: 'markdown' })).Accept).toBe('text/markdown')
+    const result = await transform(
+      getProfile,
+      new Response('## Static\n- Lives in Toronto', {
+        headers: { 'Content-Type': 'text/markdown' },
+      }),
+      { format: 'markdown' }
+    )
+    expect(result.output.markdown).toBe('## Static\n- Lives in Toronto')
+    expect(result.output.static).toBeUndefined()
+  })
+
+  it.each([
+    ['metadata', addDocument, { content: 'note', metadata: '{"source": "slack"}' }, 'metadata'],
+    [
+      'a filter',
+      search,
+      { query: 'q', filter: { field: 'source', operator: 'eq', value: 'slack' } },
+      'filter',
+    ],
+    [
+      'bucket definitions',
+      setProfileBuckets,
+      { bucketDefinitions: '{"work": "Projects"}' },
+      'buckets',
+    ],
+  ])(
+    '%s from the JSON field or an agent goes out as an object, never as JSON text',
+    (_name, tool, params, key) => {
+      expect(body(tool, params)[key]).toEqual(expect.any(Object))
+    }
+  )
+
+  it.each([
+    [
+      'metadata that is an array',
+      addDocument,
+      { content: 'note', metadata: '["slack"]' },
+      'Metadata must be a JSON object',
+    ],
+    [
+      'a filter that is invalid JSON',
+      search,
+      { query: 'q', filter: '{field: source}' },
+      'Filter must be a JSON object',
+    ],
+    [
+      'a bucket description that is not text',
+      setProfileBuckets,
+      { bucketDefinitions: '{"work": 3}' },
+      'Bucket "work" needs a text description',
+    ],
+    [
+      'no bucket definitions',
+      setProfileBuckets,
+      { bucketDefinitions: '{}' },
+      'Bucket definitions need at least one bucket',
+    ],
+  ])('%s fails before the request', (_name, tool, params, message) => {
+    expect(() => body(tool, params)).toThrow(message)
+  })
+})
+
+describe('supermemory deletes', () => {
+  it.each([
+    ['Delete documents', deleteDocuments, { documentIds: 'conv_1, conv_2' }, 'conv_2'],
+    ['Forget memories', forgetMemories, { memoryIds: 'mem_1, mem_2' }, 'mem_2'],
+  ])(
+    '%s fails on HTTP 200 when items failed, naming each id and reason',
+    async (_name, tool, params, failedId) => {
+      const response = jsonResponse({
+        count: 1,
+        errors: [{ id: failedId, error: 'Still processing' }],
+        matches: [],
       })
-    ).toEqual({ query: 'delivery' })
-  })
-})
+      await expect(transform(tool, response, params)).rejects.toThrow(
+        `${failedId}: Still processing`
+      )
+    }
+  )
 
-describe('Supermemory responses', () => {
-  it('maps memory and chunk results, which each leave out the other text', async () => {
-    const result = await transform(supermemorySearchTool as ToolConfig, {
-      results: [
-        {
-          id: 'mem_1',
-          memory: 'Prefers email over calls',
-          metadata: { source: 'slack' },
-          similarity: 0.91,
-          isLatest: true,
-          isInference: false,
-          system: { updatedAt: '2026-01-02T00:00:00Z', createdAt: '2026-01-01T00:00:00Z' },
-        },
-        {
-          id: 'chunk_1',
-          chunk: 'Please email me, I never pick up calls.',
-          metadata: {},
-          similarity: 0.62,
-          isLatest: true,
-          isInference: false,
-          system: { updatedAt: '2026-01-01T00:00:00Z' },
-        },
-      ],
-      searchTime: 41,
+  it('Delete namespace sends no moveTo, and fails unless the namespace was deleted', async () => {
+    expect(url(deleteNamespace, { scope: 'exact', ns: 'team_a' })).toBe(`${BASE}/team_a`)
+    const queued = jsonResponse({
+      status: 'queued',
+      operationId: 'op_1',
+      namespace: 'team_a',
+      moveTo: 'team_b',
     })
-
-    expect(result.output.searchTime).toBe(41)
-    expect(result.output.results).toEqual([
-      {
-        id: 'mem_1',
-        memory: 'Prefers email over calls',
-        chunk: null,
-        similarity: 0.91,
-        metadata: { source: 'slack' },
-        isLatest: true,
-        isInference: false,
-        system: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
-      },
-      {
-        id: 'chunk_1',
-        memory: null,
-        chunk: 'Please email me, I never pick up calls.',
-        similarity: 0.62,
-        metadata: {},
-        isLatest: true,
-        isInference: false,
-        system: { createdAt: null, updatedAt: '2026-01-01T00:00:00Z' },
-      },
-    ])
+    await expect(
+      transform(deleteNamespace, queued, { scope: 'exact', ns: 'team_a' })
+    ).rejects.toThrow('answered "queued"')
   })
 
-  it('unwraps the profile and keeps each custom bucket', async () => {
-    const result = await transform(supermemoryProfileTool as ToolConfig, {
-      profile: {
-        static: [{ id: 'mem_1', memory: 'Lives in Toronto' }],
-        dynamic: [{ id: 'aggregated_1', memory: 'Planning a move to a new apartment' }],
-        buckets: { preferences: [{ id: 'mem_2', memory: 'Prefers email over calls' }] },
-      },
+  it('Forget memories takes the matches from Find memories to forget as they are', () => {
+    const matches = [
+      { id: 'mem_1', memory: 'Lives at 4 Elm Street' },
+      { id: 'mem_2', memory: 'Moved from Elm Street' },
+    ]
+    expect(body(forgetMemories, { memoryIds: matches })).toEqual({ ids: ['mem_1', 'mem_2'] })
+    expect(body(forgetMemories, { memoryIds: JSON.stringify(matches) })).toEqual({
+      ids: ['mem_1', 'mem_2'],
     })
+  })
 
-    expect(result.output).toEqual({
-      static: [{ id: 'mem_1', memory: 'Lives in Toronto' }],
-      dynamic: [{ id: 'aggregated_1', memory: 'Planning a move to a new apartment' }],
-      buckets: { preferences: [{ id: 'mem_2', memory: 'Prefers email over calls' }] },
+  it('Find memories to forget always previews with dryRun true, whatever the params say', () => {
+    expect(body(findMemoriesToForget, { query: 'old address', dryRun: false })).toEqual({
+      query: 'old address',
+      dryRun: true,
     })
   })
 })
 
 describe('supermemory-errors', () => {
-  it('keeps the details Supermemory sends with an error', () => {
+  it('keeps the details supermemory sends with an error', () => {
     expect(
       extractErrorMessage(
         { status: 403, data: { error: 'Forbidden', details: 'Key cannot access namespace' } },
@@ -202,5 +322,14 @@ describe('supermemory-errors', () => {
       'Invalid request: limit: Expected number, received string; metadata.owner: Invalid metadata value'
     )
     expect(message).not.toContain('private customer note')
+  })
+
+  it('a 429 names the wait, so a rate limit does not read as an outage', () => {
+    expect(
+      extractErrorMessage(
+        { status: 429, data: { code: 'RATE_LIMITED', retryAfterSeconds: 12 } },
+        ErrorExtractorId.SUPERMEMORY_ERRORS
+      )
+    ).toBe('Rate limit reached for this supermemory API key. Try again in 12 seconds.')
   })
 })

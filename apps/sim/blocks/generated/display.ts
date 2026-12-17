@@ -3760,7 +3760,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
   },
   supermemory: {
     type: 'supermemory',
-    name: 'Supermemory',
+    name: 'supermemory',
     category: 'tools',
     bgColor: '#0562EF',
     icon: SupermemoryIcon,

@@ -18739,81 +18739,79 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
   supermemory: [
     {
       icon: SupermemoryIcon,
-      title: 'Supermemory support agent that remembers customers',
+      title: 'supermemory chat that remembers people',
       prompt:
-        "Build a workflow that runs when a new Zendesk ticket arrives, uses the requester's Zendesk user ID as their Supermemory namespace, reads their profile and searches that namespace for past conversations about the same problem, has an agent draft a reply that uses that history, and adds the ticket and the final reply back to Supermemory under the ticket ID.",
+        'Build a chat workflow that remembers each person across conversations. Turn on Add run metadata on the Start block and use <start.metadata.subject> as the supermemory person, get their profile as Markdown and search their memories for the new message side by side with a 3000 ms timeout and the error paths wired, then have an agent answer with that context, treating inferred facts as guesses and older facts as possibly out of date. Save each turn with Add Document under the conversation ID.',
       modules: ['agent', 'workflows'],
       category: 'support',
-      tags: ['support', 'personalization'],
-      alsoIntegrations: ['zendesk'],
+      tags: ['personalization', 'support'],
       featured: true,
     },
     {
       icon: SupermemoryIcon,
-      title: 'Supermemory Slack bot with team memory',
+      title: 'supermemory support agent per customer',
       prompt:
-        "Create a workflow that answers questions posted in a Slack channel: it searches our team's Supermemory namespace for relevant memories and source passages, has an agent answer with that context and say when it found nothing, and adds every message that records a decision to the same namespace.",
+        "Build a workflow that runs when a Zendesk ticket arrives, uses the requester's Zendesk user ID as the supermemory person, reads their profile and searches their memories for the same problem, and has an agent draft a reply that treats inferred facts as guesses and older facts as possibly out of date. Save the ticket and the final reply with Add Document under the ticket ID, with the date the ticket was created.",
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'personalization'],
+      alsoIntegrations: ['zendesk'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'supermemory team knowledge base',
+      prompt:
+        'Create a workflow that saves our handbook and process docs to supermemory in Whole workspace scope with the Reference pipeline, and a chat workflow that searches the same scope for the 5 closest passages before an agent answers from them and says when it found nothing.',
       modules: ['agent', 'workflows'],
       category: 'productivity',
       tags: ['knowledge', 'team'],
-      alsoIntegrations: ['slack'],
     },
     {
       icon: SupermemoryIcon,
-      title: 'Supermemory decision log for scheduled runs',
+      title: 'supermemory forget on request',
       prompt:
-        'Build a scheduled workflow that, before it acts, searches a Supermemory namespace for what earlier runs found and decided, uses that to skip work already done, and at the end adds a short summary of this run with its date and outcome as metadata.',
-      modules: ['scheduled', 'agent', 'workflows'],
+        'Build a chat workflow that handles requests like "forget my old address": run Find Memories to Forget on the request with <start.metadata.subject> as the person, have an agent keep only the matches that are really about it, pass those to Forget Memories, and reply with what was forgotten.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['privacy', 'compliance'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'supermemory delete my data',
+      prompt:
+        "Build a chat workflow that runs with a separate supermemory credential only admins can use, an org admin or owner key with write access, and deletes a signed-in person's data when they ask and confirm: run Delete Namespace with <start.metadata.subject> as the person, then reply with how many documents and memories were deleted, and that anything saved with Whole workspace scope stays.",
+      modules: ['workflows'],
       category: 'operations',
-      tags: ['automation', 'monitoring'],
+      tags: ['privacy', 'compliance'],
     },
     {
       icon: SupermemoryIcon,
-      title: 'Supermemory personalized follow-up emails',
+      title: 'supermemory synced Notion pages',
       prompt:
-        "Create a workflow that reads customers from a Sim table, each row with a user ID and an email address, gets each customer's Supermemory profile with their user ID as the namespace, has an agent write a short follow-up that mentions their current goals and preferences, and sends it to their email address from Gmail.",
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'marketing',
-      tags: ['email', 'personalization'],
-      alsoIntegrations: ['gmail'],
+        'Build a workflow that runs when a Notion page is edited and replaces its saved copy in supermemory: Update Document in Whole workspace scope with the ID notion_ followed by the page ID, the ID the page was first added under, and the new page text, so search finds the current version.',
+      modules: ['workflows'],
+      category: 'productivity',
+      tags: ['knowledge', 'sync'],
+      alsoIntegrations: ['notion'],
     },
     {
       icon: SupermemoryIcon,
-      title: 'Supermemory meeting memory',
+      title: 'supermemory Slack assistant per teammate',
       prompt:
-        "Build a workflow that adds every meeting transcript to a project's Supermemory namespace with the meeting date and attendees as metadata, then answers questions like what we decided about pricing by searching that namespace and citing the passages it used.",
+        "Create a Slack bot workflow that answers teammates in a channel: use the message author's Slack user ID as the supermemory person, read their profile and search their memories before an agent replies in the thread, treating inferred facts as guesses and older facts as possibly out of date, and save each exchange with Add Document under the thread ID.",
       modules: ['agent', 'workflows'],
       category: 'productivity',
-      tags: ['meetings', 'knowledge'],
-    },
-    {
-      icon: SupermemoryIcon,
-      title: 'Supermemory GitHub issue triage with history',
-      prompt:
-        'Create a workflow that runs when a GitHub issue is opened, searches a Supermemory namespace named from the repository ID, such as repo_123456, for similar past issues and the decisions made on them, has an agent comment with likely duplicates and relevant context, and adds the new issue to the namespace under its issue number.',
-      modules: ['agent', 'workflows'],
-      category: 'engineering',
-      tags: ['triage', 'automation'],
-      alsoIntegrations: ['github'],
-    },
-    {
-      icon: SupermemoryIcon,
-      title: 'Supermemory user profiles in a table',
-      prompt:
-        "Build a scheduled workflow that reads user IDs from a Sim table, gets each user's Supermemory profile, and writes their lasting facts and recent context back to the row so the team can review what Supermemory knows about each user.",
-      modules: ['scheduled', 'tables', 'workflows'],
-      category: 'operations',
-      tags: ['reporting', 'personalization'],
-    },
-    {
-      icon: SupermemoryIcon,
-      title: 'Supermemory sales call prep',
-      prompt:
-        "Create a workflow that takes an account ID and meeting ID before a sales call, uses the account ID as the Supermemory namespace and searches it for past calls, objections, and promises, has an agent post a one-page brief for the rep in Slack, and after the call adds the rep's notes to the same namespace under the meeting ID.",
-      modules: ['agent', 'workflows'],
-      category: 'sales',
-      tags: ['sales', 'meetings'],
+      tags: ['team', 'personalization'],
       alsoIntegrations: ['slack'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'supermemory history import',
+      prompt:
+        'Build a workflow that imports past customer conversations from a Sim table into supermemory: sort the rows oldest to newest, loop over them, and save each with Add Document under its conversation ID, with the customer ID as the person and the original date set on every document.',
+      modules: ['tables', 'workflows'],
+      category: 'operations',
+      tags: ['migration', 'personalization'],
     },
   ],
   tailscale: [
